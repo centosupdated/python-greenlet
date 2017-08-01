@@ -4,12 +4,13 @@
 
 Name:           python-greenlet
 Version:        0.4.2
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Lightweight in-process concurrent programming
 Group:          Development/Libraries
 License:        MIT
 URL:            http://pypi.python.org/pypi/greenlet
 Source0:        http://pypi.python.org/packages/source/g/greenlet/greenlet-%{version}.zip
+Patch0:         python-greenlet-support-ppc64le-ABIv2.patch
 
 BuildRoot:      %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 
@@ -32,6 +33,7 @@ This package contains header files required for C modules development.
 
 %prep
 %setup -q -n greenlet-%{version}
+%patch0 -p1 -b .ppc64le
 
 %build
 CFLAGS="$RPM_OPT_FLAGS" %{__python} setup.py build
@@ -47,7 +49,7 @@ rm -rf %{buildroot}
 # FIXME!!
 # The checks segfault on ppc. So this arch
 # is essentially not supported until this is fixed
-%ifnarch ppc s390 s390x
+%ifnarch ppc s390
 %check
 # Run the upstream test suite:
 %{__python} setup.py test
@@ -67,6 +69,14 @@ PYTHONPATH=$(pwd) %{__python} benchmarks/chain.py
 %{_includedir}/python*/greenlet
 
 %changelog
+* Tue Mar 07 2017 d.marlin <dmarlin@redhat.com>
+- Add support for ppc64 in LE mode running ABIv2
+  Signed-off-by: Ulrich Weigand <uweigand@de.ibm.com>
+  Signed-off-by: Tony Breeds <tony@bakeyournoodle.com>
+  rhbz#1252900
+- Remove s390x from skip check list.
+- Bump release and build of all archs.
+
 * Fri Apr 14 2014 Lokesh Mandvekar <lsm5@redhat.com> 0.4.2-3
 - gcc-c++ present in default buildroot, not required in BR
 
