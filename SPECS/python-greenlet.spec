@@ -1,8 +1,8 @@
 %global         modname greenlet
 
 Name:           python-%{modname}
-Version:        0.4.17
-Release:        4%{?dist}
+Version:        1.1.2
+Release:        3%{?dist}
 Summary:        Lightweight in-process concurrent programming
 License:        MIT
 URL:            https://github.com/python-greenlet/greenlet
@@ -45,20 +45,24 @@ Python 3 version.
 
 %install
 %py3_install
- 
+
 %check
-%{__python3} run-tests.py
+PYTHONPATH="%{buildroot}%{python3_sitearch}" %{python3} -m unittest discover greenlet.tests
 
 %files -n python3-%{modname}
 %license LICENSE LICENSE.PSF
-%doc AUTHORS NEWS README.rst
+%doc AUTHORS README.rst
 %{python3_sitearch}/%{modname}-*.egg-info
-%{python3_sitearch}/%{modname}*.so
+%{python3_sitearch}/%{modname}
 
 %files -n python3-greenlet-devel
 %{_includedir}/python%{python3_version}*/%{modname}/
 
 %changelog
+* Wed Jun 15 2022 Sergio Correia <scorreia@redhat.com> - 1.1.2-3
+- Add python-greenlet to RHEL-9
+  Resolves: rhbz#2084555
+
 * Tue Aug 10 2021 Mohan Boddu <mboddu@redhat.com> - 0.4.17-4
 - Rebuilt for IMA sigs, glibc 2.34, aarch64 flags
   Related: rhbz#1991688
