@@ -1,21 +1,17 @@
-%if 0%{?rhel} > 7
-# Disable python2 build by default
-%bcond_with python2
-%else
-%bcond_without python2
-%endif
-
 %global         modname greenlet
 
 Name:           python-%{modname}
-Version:        0.4.13
-Release:        4%{?dist}
+Version:        3.0.1
+Release:        1%{?dist}
 Summary:        Lightweight in-process concurrent programming
-License:        MIT
+License:        MIT AND PSF-2.0
 URL:            https://github.com/python-greenlet/greenlet
 Source0:        %{url}/archive/%{version}/%{modname}-%{version}.tar.gz
-# https://github.com/python-greenlet/greenlet/pull/120
-Patch0001:      0001-Don-t-clobber-r2-register-on-ppc64el.patch
+
+# Skip leak checking to avoid a missing dependency, `objgraph`
+Patch:          skip-leak-checks.patch
+
+BuildRequires:  gcc-c++
 
 %global _description \
 The greenlet package is a spin-off of Stackless, a version of CPython\
@@ -25,43 +21,19 @@ and are synchronized with data exchanges on "channels".
 
 %description %{_description}
 
-%if %{with python2}
-%package -n     python2-%{modname}
-Summary:        %{summary}
-%{?python_provide:%python_provide python2-%{modname}}
-BuildRequires:  python2-devel
-BuildRequires:  python2-setuptools
-
-%description -n python2-%{modname} %{_description}
-
-Python 2 version.
-%endif # with python2
-
 %package -n     python3-%{modname}
 Summary:        %{summary}
-%{?python_provide:%python_provide python3-%{modname}}
 BuildRequires:  python3-devel
-BuildRequires:  python3-setuptools
+BuildRequires:  pyproject-rpm-macros
+# For tests
+BuildRequires:  python3-psutil
 
 %description -n python3-%{modname} %{_description}
 
 Python 3 version.
 
-%if %{with python2}
-%package -n     python2-%{modname}-devel
-Summary:        C development headers for python2-%{modname}
-%{?python_provide:%python_provide python2-%{modname}-devel}
-Requires:       python2-%{modname}%{?_isa} = %{?epoch:%{epoch}:}%{version}-%{release}
-
-%description -n python2-%{modname}-devel
-%{summary}.
-
-Python 2 version.
-%endif # with python2
-
 %package -n     python3-%{modname}-devel
 Summary:        C development headers for python3-%{modname}
-%{?python_provide:%python_provide python3-%{modname}-devel}
 Requires:       python3-%{modname}%{?_isa} = %{?epoch:%{epoch}:}%{version}-%{release}
 
 %description -n python3-%{modname}-devel
@@ -72,51 +44,138 @@ Python 3 version.
 %prep
 %autosetup -n %{modname}-%{version} -p1
 
+%generate_buildrequires
+%pyproject_buildrequires
+
 %build
-%if %{with python2}
-%py2_build
-%endif # with python2
-%py3_build
+%pyproject_wheel
 
 %install
-%if %{with python2}
-%py2_install
-%endif # with python2
-%py3_install
- 
+%pyproject_install
+%pyproject_save_files %{modname}
+
 %check
-%if %{with python2}
-%{__python2} setup.py test
-%endif # with python2
-%{__python3} setup.py test
+cd /
+PYTHONPATH="%{buildroot}%{python3_sitearch}" \
+  %{python3} -m unittest discover -v \
+  -s "%{buildroot}%{python3_sitearch}/greenlet/tests" \
+  -t "%{buildroot}%{python3_sitearch}"
 
-%if %{with python2}
-%files -n python2-%{modname}
-%license LICENSE LICENSE.PSF
-%doc AUTHORS NEWS README.rst
-%{python2_sitearch}/%{modname}-*.egg-info
-%{python2_sitearch}/%{modname}.so
-
-%files -n python2-%{modname}-devel
-%{_includedir}/python%{python2_version}*/%{modname}/
-%endif # with python2
-
-%files -n python3-%{modname}
-%license LICENSE LICENSE.PSF
-%doc AUTHORS NEWS README.rst
-%{python3_sitearch}/%{modname}-*.egg-info
-%{python3_sitearch}/%{modname}*.so
+%files -n python3-%{modname} -f %{pyproject_files}
+%doc AUTHORS README.rst
 
 %files -n python3-greenlet-devel
 %{_includedir}/python%{python3_version}*/%{modname}/
 
 %changelog
-* Thu Nov 07 2019 Brian C. Lane <bcl@redhat.com> - 0.4.13-4
-- Add gating tests
-  Resolves: rhbz#1682344
+* Sat Nov 25 2023 Terje Rosten <terje.rosten@ntnu.no> - 3.0.1-1
+- 3.0.1
 
-* Wed Jul 18 2018 Charalampos Stratakis <cstratak@redhat.com> - 0.4.13-3
-- Conditionalize the python2 subpackage
+* Sat Oct 14 2023 Terje Rosten <terje.rosten@ntnu.no> - 3.0.0-1
+- 3.0.0
+
+* Wed Sep 06 2023 Carl George <carlwgeorge@fedoraproject.org> - 3.0.0~rc1-1
+- Update to version 3.0.0rc1
+- Convert to pyproject macros
+
+* Sun Aug 13 2023 Orion Poplawski <orion@nwra.com> - 3.0.0~a1-1
+- Update to 3.0.0a1
+
+* Sat Aug 05 2023 Ondřej Budai <ondrej@budai.cz> - 2.0.2-3
+- SPDX migration
+
+* Fri Jul 21 2023 Fedora Release Engineering <releng@fedoraproject.org> - 2.0.2-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_39_Mass_Rebuild
+
+* Wed Jun 14 2023 Petr Viktorin <pviktori@redhat.com> - 2.0.2-1
+- Update to upstream version 2.0.2
+- Update patch for Python 3.12 compatibility
+- Skip leak checks for now
+
+* Tue Jun 13 2023 Python Maint <python-maint@redhat.com> - 1.1.3-3
+- Rebuilt for Python 3.12
+
+* Fri Jan 20 2023 Fedora Release Engineering <releng@fedoraproject.org> - 1.1.3-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_38_Mass_Rebuild
+
+* Fri Oct 14 2022 Lumír Balhar <lbalhar@redhat.com> - 1.1.3-1
+- Update to 1.1.3
+
+* Fri Jul 22 2022 Fedora Release Engineering <releng@fedoraproject.org> - 1.1.2-5
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_37_Mass_Rebuild
+
+* Mon Jun 13 2022 Python Maint <python-maint@redhat.com> - 1.1.2-4
+- Rebuilt for Python 3.11
+
+* Wed Jun 01 2022 Miro Hrončok <mhroncok@redhat.com> - 1.1.2-3
+- Python 3.11 support
+- Fixes: rhbz#2040186
+
+* Fri Jan 21 2022 Fedora Release Engineering <releng@fedoraproject.org> - 1.1.2-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_36_Mass_Rebuild
+
+* Thu Sep 30 2021 Kevin Fenzi <kevin@scrye.com> - 1.1.2-1
+- Update to 1.1.2. Fixes rhbz#2008848
+
+* Sat Aug 07 2021 Kevin Fenzi <kevin@scrye.com> - 1.1.1-1
+- Update to 1.1.1.
+- Fixes rhbz#1990901
+
+* Fri Jul 23 2021 Fedora Release Engineering <releng@fedoraproject.org> - 1.1.0-3
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_35_Mass_Rebuild
+
+* Thu Jun 03 2021 Python Maint <python-maint@redhat.com> - 1.1.0-2
+- Rebuilt for Python 3.10
+
+* Mon May 10 2021 Nils Philippsen <nils@tiptoe.de> - 1.1.0-1
+- Update to 1.1.0
+
+* Wed Jan 27 2021 Fedora Release Engineering <releng@fedoraproject.org> - 0.4.17-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_34_Mass_Rebuild
+
+* Sat Oct 31 2020 Kevin Fenzi <kevin@scrye.com> - 0.4.17-1
+- Update to 0.4.17. Fixes bug #1881455
+
+* Wed Jul 29 2020 Fedora Release Engineering <releng@fedoraproject.org> - 0.4.16-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_33_Mass_Rebuild
+
+* Sat Jun 06 2020 Orion Poplawski <orion@nwra.com> - 0.4.16-1
+- Update to 0.4.16
+
+* Sat May 23 2020 Miro Hrončok <mhroncok@redhat.com> - 0.4.14-8
+- Rebuilt for Python 3.9
+
+* Thu May 21 2020 Miro Hrončok <mhroncok@redhat.com> - 0.4.14-7
+- Fix Python 3.9 build
+
+* Thu Jan 30 2020 Fedora Release Engineering <releng@fedoraproject.org> - 0.4.14-6
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_32_Mass_Rebuild
+
+* Thu Sep 26 2019 Miro Hrončok <mhroncok@redhat.com> - 0.4.14-5
+- Subpackages python2-greenlet, python2-greenlet-devel have been removed
+  See https://fedoraproject.org/wiki/Changes/Mass_Python_2_Package_Removal
+
+* Fri Aug 16 2019 Miro Hrončok <mhroncok@redhat.com> - 0.4.14-4
+- Rebuilt for Python 3.8
+
+* Fri Jul 26 2019 Fedora Release Engineering <releng@fedoraproject.org> - 0.4.14-3
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_31_Mass_Rebuild
+
+* Sat Feb 02 2019 Fedora Release Engineering <releng@fedoraproject.org> - 0.4.14-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_30_Mass_Rebuild
+
+* Wed Jul 18 2018 Kevin Fenzi <kevin@scrye.com> - 0.4.14-1
+- Update to 0.4.14.
+- Drop upstreamed/no longer needed patches.
+
+* Sat Jul 14 2018 Fedora Release Engineering <releng@fedoraproject.org> - 0.4.13-5
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_29_Mass_Rebuild
+
+* Tue Jul 03 2018 Miro Hrončok <mhroncok@redhat.com> - 0.4.13-4
+- Add fix for Python 3.7
+
+* Sat Jun 16 2018 Miro Hrončok <mhroncok@redhat.com> - 0.4.13-3
+- Rebuilt for Python 3.7
 
 * Fri Feb 09 2018 Fedora Release Engineering <releng@fedoraproject.org> - 0.4.13-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_28_Mass_Rebuild
